@@ -2,6 +2,7 @@
 # End-to-end test: simulated Modbus slave -> gateway -> mosquitto -> subscriber.
 # Injects a broker outage and a hard kill (SIGKILL) of the gateway, then checks that every
 # sequence number arrived at the subscriber at least once.
+# Set MOSQUITTO to use a different broker binary.
 set -euo pipefail
 BUILD=${1:-build}
 GW="$BUILD/rtu2mqtt-gw"
@@ -18,7 +19,7 @@ persistence_location $W/
 CONF
 
 start_broker() {
-  mosquitto -c "$W/mosq.conf" >"$W/broker.log" 2>&1 & BROKER=$!
+  "${MOSQUITTO:-mosquitto}" -c "$W/mosq.conf" >"$W/broker.log" 2>&1 & BROKER=$!
   sleep 0.5
   kill -0 $BROKER 2>/dev/null || { echo "broker failed to start"; cat "$W/broker.log"; exit 1; }
 }

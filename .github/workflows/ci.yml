@@ -21,4 +21,8 @@ jobs:
           cmake -S . -B build
           cmake --build build -j
       - name: End-to-end test
-        run: ./tests/e2e.sh build
+        # The packaged broker may be confined by an AppArmor profile that blocks reading a test
+        # config; profiles attach by path, so run a copy of the binary.
+        run: |
+          cp "$(command -v mosquitto)" "$RUNNER_TEMP/mosquitto"
+          MOSQUITTO="$RUNNER_TEMP/mosquitto" ./tests/e2e.sh build
