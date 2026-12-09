@@ -6,12 +6,15 @@ A portable C reference implementation of the design described in the engineering
 **Status:** the portable core, a Linux demo gateway, and host and end-to-end tests are complete.
 This is reference code for learning and evaluation, not a certified product.
 
+Validation runs on a host with emulated NOR flash and a simulated serial device. Physical RS-485,
+physical flash, and MCU ports remain untested.
+
 ## What it contains
 
 | Module | What it does |
 |---|---|
 | `modbus_rtu` | CRC-16/MODBUS, Read Holding Registers request builder, response validation (CRC, slave address, function or exception code, byte count), and RTU inter-frame (t3.5) and inter-character (t1.5) timing, including the fixed values above 19,200 baud. |
-| `flash_queue` | A store-and-forward queue on NOR-style flash that recovers after a power cut. |
+| `flash_queue` | A store-and-forward queue on NOR-style flash that recovers committed records in simulated power-cut tests. |
 | `mqtt_min` | A minimal MQTT 3.1.1 client (CONNECT, PUBLISH at QoS 1 with PUBACK, PINGREQ) over a caller-supplied transport. |
 | `port/linux/gateway.c` | A demo gateway: polls a Modbus RTU slave, stores readings in the flash queue (backed by a file that behaves like NOR flash), publishes them as JSON over MQTT, and publishes a health message with queue depth, losses, timeouts, CRC errors, and reconnects. |
 
@@ -44,11 +47,11 @@ This is reference code for learning and evaluation, not a certified product.
 
 `tests/e2e.sh` runs a simulated Modbus slave on a pseudo-terminal, the demo gateway, a local
 `mosquitto` broker with persistence, and a subscriber. During the run it stops the broker for
-three seconds and later kills the gateway with SIGKILL and restarts it. It then checks that
-every sequence number arrived at the subscriber. A typical run delivers about 96 readings with
-no gaps and one duplicate, from the reading that was accepted by the broker just before the
-hard kill. That is the expected at-least-once behaviour: the subscriber removes duplicates by
-record ID.
+three seconds and later kills the gateway with SIGKILL and restarts it. The test checks that the
+subscriber log has no sequence gaps from 1 through the highest sequence received. The verifier
+counts duplicates by epoch and sequence for this single-source run. As an example, one run
+delivered 96 readings with no gaps and one duplicate (a reading accepted by the broker just
+before the hard kill and resent after the restart); the test does not require a duplicate.
 
 Each published reading looks like:
 
