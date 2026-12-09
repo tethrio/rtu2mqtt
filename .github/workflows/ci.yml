@@ -10,3 +10,15 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
           cmake --build build -j
           ctest --test-dir build --output-on-failure
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mosquitto
+        run: sudo apt-get update && sudo apt-get install -y mosquitto mosquitto-clients
+      - name: Build
+        run: |
+          cmake -S . -B build
+          cmake --build build -j
+      - name: End-to-end test
+        run: ./tests/e2e.sh build

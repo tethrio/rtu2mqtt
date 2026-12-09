@@ -3,9 +3,8 @@
 A portable C reference implementation of the design described in the engineering note
 [Designing an RS-485 to MQTT gateway for network outages](https://tethrio.com/notes/rs485-gateway-network-outages/).
 
-**Status:** phase 1. The portable core and its host tests are complete. A Linux demo with an
-MQTT client and a simulated Modbus device is planned next. This is reference code for learning
-and evaluation, not a certified product.
+**Status:** the portable core, a Linux demo gateway, and host and end-to-end tests are complete.
+This is reference code for learning and evaluation, not a certified product.
 
 ## What it contains
 
@@ -13,6 +12,8 @@ and evaluation, not a certified product.
 |---|---|
 | `modbus_rtu` | CRC-16/MODBUS, Read Holding Registers request builder, response validation (CRC, slave address, function or exception code, byte count), and RTU inter-frame (t3.5) and inter-character (t1.5) timing, including the fixed values above 19,200 baud. |
 | `flash_queue` | A store-and-forward queue on NOR-style flash that recovers after a power cut. |
+| `mqtt_min` | A minimal MQTT 3.1.1 client (CONNECT, PUBLISH at QoS 1 with PUBACK, PINGREQ) over a caller-supplied transport. |
+| `port/linux/gateway.c` | A demo gateway: polls a Modbus RTU slave, stores readings in the flash queue (backed by a file that behaves like NOR flash), publishes them as JSON over MQTT, and publishes a health message with queue depth, losses, timeouts, CRC errors, and reconnects. |
 
 ### Flash queue design
 
@@ -39,6 +40,22 @@ and evaluation, not a certified product.
   - sequence numbers are never reused;
   - the simulated NOR rules were never violated.
 
+### End-to-end test
+
+`tests/e2e.sh` runs a simulated Modbus slave on a pseudo-terminal, the demo gateway, a local
+`mosquitto` broker with persistence, and a subscriber. During the run it stops the broker for
+three seconds and later kills the gateway with SIGKILL and restarts it. It then checks that
+every sequence number arrived at the subscriber. A typical run delivers about 96 readings with
+no gaps and one duplicate, from the reading that was accepted by the broker just before the
+hard kill. That is the expected at-least-once behaviour: the subscriber removes duplicates by
+record ID.
+
+Each published reading looks like:
+
+```json
+{"src":7,"epoch":1,"seq":42,"t":1796805081123,"tq":1,"regs":[42,43]}
+```
+
 ## Build and test
 
 Requires a C99 compiler and CMake 3.16 or newer. There are no other dependencies.
@@ -49,11 +66,28 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+The end-to-end test needs Python 3 and the `mosquitto` broker and clients:
+
+```bash
+./tests/e2e.sh build
+```
+
 To run the tests with the address and undefined-behaviour sanitizers:
 
 ```bash
 cmake -S . -B build -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
 ```
+
+## Running the demo gateway
+
+```bash
+./build/rtu2mqtt-gw --tty /dev/ttyUSB0 --baud 9600 --parity E --slave 1 --start 0 --count 2 \
+    --interval-ms 1000 --host 127.0.0.1 --port 1883 --topic site1/gw --flash gw.flash
+```
+
+Readings are published to `<topic>/data` and health to `<topic>/health`. For RS-485 adapters,
+enable kernel RS-485 direction control (`TIOCSRS485`) or use an adapter with automatic
+direction control.
 
 ## Porting
 
