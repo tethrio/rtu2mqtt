@@ -6,7 +6,8 @@ set -euo pipefail
 BUILD=${1:-build}
 GW="$BUILD/rtu2mqtt-gw"
 PORT=18830
-W=$(mktemp -d)
+mkdir -p "$BUILD"
+W=$(mktemp -d "$(cd "$BUILD" && pwd)/e2e.XXXXXX")
 trap 'rc=$?; kill $(jobs -p) 2>/dev/null || true; if [ $rc -ne 0 ]; then echo "--- gw.log"; cat "$W/gw.log" 2>/dev/null; echo "--- broker.log"; tail -5 "$W/broker.log" 2>/dev/null; fi; rm -rf "$W"' EXIT
 
 cat > "$W/mosq.conf" <<CONF
@@ -16,7 +17,11 @@ persistence true
 persistence_location $W/
 CONF
 
-start_broker() { mosquitto -c "$W/mosq.conf" >"$W/broker.log" 2>&1 & BROKER=$!; sleep 0.5; }
+start_broker() {
+  mosquitto -c "$W/mosq.conf" >"$W/broker.log" 2>&1 & BROKER=$!
+  sleep 0.5
+  kill -0 $BROKER 2>/dev/null || { echo "broker failed to start"; cat "$W/broker.log"; exit 1; }
+}
 start_gw() { "$GW" --tty "$(cat "$W/pty")" --interval-ms 100 --port $PORT --topic e2e \
                --flash "$W/gw.flash" --source 7 2>>"$W/gw.log" & GWPID=$!; }
 
