@@ -6,8 +6,9 @@ A portable C reference implementation of the design described in the engineering
 **Status:** the portable core, a Linux demo gateway, and host and end-to-end tests are complete.
 This is reference code for learning and evaluation, not a certified product.
 
-Validation runs on a host with emulated NOR flash and a simulated serial device. Physical RS-485,
-physical flash, and MCU ports remain untested.
+Validation runs on a host with emulated NOR flash and a simulated serial device. An STM32 port
+(NUCLEO-F429ZI) builds in CI. Physical RS-485, physical flash, and the STM32 port on a real board
+remain untested.
 
 ## What it contains
 
@@ -16,6 +17,7 @@ physical flash, and MCU ports remain untested.
 | `modbus_rtu` | CRC-16/MODBUS, Read Holding Registers request builder, response validation (CRC, slave address, function or exception code, byte count), and RTU inter-frame (t3.5) and inter-character (t1.5) timing, including the fixed values above 19,200 baud. |
 | `flash_queue` | A store-and-forward queue on NOR-style flash that recovers committed records in simulated power-cut tests. |
 | `mqtt_min` | A minimal MQTT 3.1.1 client (CONNECT, PUBLISH at QoS 1 with PUBACK, PINGREQ) over a caller-supplied transport. |
+| `port/stm32f429zi/` | The same gateway, bare metal on the NUCLEO-F429ZI: RS-485 on USART2, the queue in internal flash, MQTT over the ST-LINK serial port through `tools/serial_tcp_bridge.py`. Builds in CI; not yet run on a board. See its [README](port/stm32f429zi/README.md). |
 | `port/linux/gateway.c` | A demo gateway: polls a Modbus RTU slave, stores readings in the flash queue (backed by a file that behaves like NOR flash), publishes them as JSON over MQTT, and publishes a health message with queue depth, losses, timeouts, CRC errors, and reconnects. |
 
 ### Flash queue design

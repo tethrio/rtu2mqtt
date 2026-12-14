@@ -26,3 +26,15 @@ jobs:
         run: |
           cp "$(command -v mosquitto)" "$RUNNER_TEMP/mosquitto"
           MOSQUITTO="$RUNNER_TEMP/mosquitto" ./tests/e2e.sh build
+  stm32:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Arm GCC toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - name: Build the NUCLEO-F429ZI firmware
+        run: make -C port/stm32f429zi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rtu2mqtt-f429zi
+          path: port/stm32f429zi/build/rtu2mqtt-f429zi.*
