@@ -108,3 +108,5 @@ MIT. See [LICENSE](LICENSE).
 
 Published by [Tethrio Technologies](https://tethrio.com), embedded firmware and IoT product
 engineering. Contact: connect@tethrio.com.
+
+Follow Tethrio on [LinkedIn](https://www.linkedin.com/company/145337401/).
